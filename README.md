@@ -43,7 +43,8 @@
 نیاز: جاوا ۱۷ یا بالاتر، و Maven.
 
 ```sh
-cd online-shop
+git clone https://github.com/RohamAbootorabian/aut-online-shop.git
+cd aut-online-shop
 mvn compile
 mvn exec:java
 ```
@@ -57,7 +58,7 @@ mvn exec:java
 mvn test
 ```
 
-**۶۵ تست.** هر تست نام داستان کاربری‌ای را که از آن آمده در `@DisplayName` دارد، پس شکستن
+**۷۱ تست.** هر تست نام داستان کاربری‌ای را که از آن آمده در `@DisplayName` دارد، پس شکستن
 یک قانون مستقیم به نیازمندی‌اش اشاره می‌کند.
 
 > `-ea` در `pom.xml` روشن است، یعنی `checkRep()` در تست‌ها **واقعاً اجرا می‌شود**. بدون آن،
@@ -75,7 +76,10 @@ online-shop/
 ├── CONVENTIONS.md              ← استانداردهای کد پروژه
 ├── docs/
 │   ├── DESIGN-PHASE2.md        ← مستند طراحی فاز ۲
-│   └── diagrams/               ← شش نمودار UML، هم \u200E.puml\u200E و هم \u200E.png\u200E
+│   ├── DESIGN-PHASE2.pdf       ← همان مستند، راست‌چین (فایل تحویلی)
+│   └── diagrams/               ← هشت نمودار UML، هم `.puml` و هم `.png`
+├── tools/
+│   └── md2pdf.py               ← ساخت دوبارهٔ PDF از روی DESIGN-PHASE2.md
 └── src/
     ├── main/java/ir/aut/shop/
     │   ├── Main.java           ← تنها جایی که می‌داند داده کجا نگه داشته می‌شود
@@ -85,7 +89,7 @@ online-shop/
     │   ├── service/            ← هماهنگی سناریوها
     │   ├── service/sorting/    ← استراتژی‌های مرتب‌سازی
     │   └── cli/                ← گرفتن ورودی و نمایش خروجی
-    └── test/java/ir/aut/shop/  ← ۹ کلاس تست، ۶۵ تست
+    └── test/java/ir/aut/shop/  ← ۱۰ کلاس تست، ۷۱ تست
 ```
 
 ### قاعدهٔ وابستگی
@@ -118,11 +122,13 @@ grep -rl 'System.out' src/main/java/ir/aut/shop --exclude-dir=cli
 
 ```sh
 plantuml -tpng docs/diagrams/*.puml
+python3 tools/md2pdf.py          # PDF مستند را دوباره می‌سازد (Chrome لازم است)
 ```
 
 | فایل | نمودار |
 |---|---|
-| `01-class-diagram` | کلاس |
+| `01-class-diagram` | کلاس — مدل دامنه |
+| `01b-class-diagram-architecture` | کلاس — سرویس‌ها، پورت‌ها و repositoryها بعد از SOLID |
 | `02-object-diagram` | شیء |
 | `03-activity-diagram` | فعالیت — ثبت سفارش و پرداخت |
 | `04-component-diagram` | کامپوننت |
