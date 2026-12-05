@@ -1,6 +1,7 @@
 @startuml 03-activity-diagram
-' Activity diagram for checkout, drawn from OrderService.startCheckout and
-' PaymentService.pay. Every decision below is a real branch in that code.
+' Activity diagram for checkout and payment, following CheckoutCli.run and payFor,
+' OrderService.startCheckout and PaymentService.pay in the order they actually run.
+' Every decision is a real branch in one of those methods.
 '
 ' The lane is named again after every endif: PlantUML keeps whichever lane the last
 ' branch left it in, which would otherwise put service work in the customer's column.
@@ -13,28 +14,44 @@ skinparam ActivityBorderColor #4A6FA5
 skinparam ActivityDiamondBackgroundColor #EEF2F7
 skinparam ArrowColor #2C4A73
 
-|#F7FAFF|Customer (cli)|
+|#F7FAFF|Customer — CheckoutCli|
 start
 :Choose "Checkout";
+if (Is the cart empty?) then (yes)
+  :Show "Your cart is empty,
+  so there is nothing to order";
+  stop
+endif
+
+|Customer — CheckoutCli|
+if (Does the customer have
+any address?) then (no)
+  :Show "Add an address in
+  My profile before ordering";
+  stop
+endif
+
+|Customer — CheckoutCli|
+:Pick a shipping address;
+:Show the order summary:
+items, shipping, total, address;
+if (Place this order?) then (no)
+  stop
+endif
 
 |#FFFFFF|OrderService|
 :Look up the customer;
 if (Is the cart empty?) then (yes)
-  |Customer (cli)|
-  :Show "Cannot place an order
-  from an empty cart";
+  |Customer — CheckoutCli|
+  :Show the error;
   stop
 endif
-
-|Customer (cli)|
-:Pick a shipping address;
 
 |OrderService|
 if (Does the address belong
 to this customer?) then (no)
-  |Customer (cli)|
-  :Show "Address does not belong
-  to this customer";
+  |Customer — CheckoutCli|
+  :Show the error;
   stop
 endif
 
@@ -44,36 +61,43 @@ note right
   Between adding to the cart and
   checking out, a product may have
   been switched off or sold out.
+  The service checks again rather
+  than trusting the screen.
 end note
-
 if (Is every product still
 on sale and in stock?) then (no)
-  |Customer (cli)|
-  :Show which product failed
-  and how many are left;
+  |Customer — CheckoutCli|
+  :Show which product failed;
   stop
 endif
 
 |OrderService|
 :Freeze each CartLine into an OrderLine;
+:Copy the shipping address;
 :Work out the total from the frozen
 prices and the flat shipping fee;
 note right
   The amount is never taken from
   the customer (user story 22).
 end note
-:Take the ordered units off the shelf;
+:Take the ordered units off the shelf
+and record the sale;
 :Empty the cart;
 :Save the order as AWAITING_PAYMENT;
 
-|Customer (cli)|
-:Choose "Pay for this order";
+|Customer — CheckoutCli|
+:Show "Order placed, awaiting payment";
+if (Pay the total now?) then (no)
+  :Show "You can pay for this order
+  later from My orders";
+  stop
+endif
 
 |#FFFFFF|PaymentService|
-if (Is the order still payable?) then (no)
-  |Customer (cli)|
-  :Show "Order is already PAID
-  or CANCELLED";
+if (Is the order this customer's
+and still payable?) then (no)
+  |Customer — CheckoutCli|
+  :Show the error;
   stop
 endif
 
@@ -88,29 +112,29 @@ if (Did the gateway approve?) then (yes)
   :Mark the attempt SUCCESSFUL
   with the gateway reference;
   :Mark the order PAID;
-  |Customer (cli)|
-  :Show the payment reference;
+  |Customer — CheckoutCli|
+  :Show "Payment confirmed"
+  and the reference;
   stop
 else (no)
   |PaymentService|
   :Mark the attempt FAILED;
   note right
     The order is left payable on
-    purpose, which is what lets
-    user story 24 retry. The failed
-    attempt is kept either way.
+    purpose. The failed attempt
+    is kept either way.
   end note
-  |Customer (cli)|
-  :Show the refusal reason;
-  if (Try again?) then (yes)
-    |PaymentService|
-    :Start a new attempt
-    for the same order;
-    detach
-  else (no)
-    |Customer (cli)|
-    stop
-  endif
+  |Customer — CheckoutCli|
+  :Show "The payment was refused.
+  The order is still waiting, so you
+  can try again from My orders";
+  note right
+    The retry of user story 24 is a
+    separate activity, started from
+    OrderCli; it runs the same
+    PaymentService.pay again.
+  end note
+  stop
 endif
 
 @enduml

@@ -1,6 +1,7 @@
 @startuml 06-sequence-diagram
 ' Bonus sequence diagram: paying for an order, refused and then retried.
-' Follows PaymentService.pay line by line, including user story 24.
+' Follows PaymentService.pay line by line, including user story 24. The first attempt
+' starts in CheckoutCli.payFor; the retry starts in OrderCli.retryPayment.
 
 title Online Shop — Sequence Diagram: pay for an order (refused, then retried)
 
@@ -18,6 +19,7 @@ actor Customer as cust
 
 box "cli" #F7FAFF
   participant "ck : CheckoutCli" as cli
+  participant "oc : OrderCli" as oc
 end box
 
 box "service" #FFFFFF
@@ -33,7 +35,7 @@ end box
 participant "gw : PaymentGateway" as gw
 participant "repo : PaymentRepository" as repo
 
-cust -> cli : choose "Pay for this order"
+cust -> cli : confirm "Pay 3,200,000 now?"
 activate cli
 
 cli -> ps : pay(orderId, payerId)
@@ -83,7 +85,8 @@ deactivate pay
 ps --> cli : attempt (FAILED)
 deactivate ps
 
-cli -> cust : "Payment refused: Insufficient funds"
+cli -> cust : "The payment was refused. The order is still\nwaiting, so you can try again from My orders."
+deactivate cli
 note over order
   The order is still AWAITING_PAYMENT.
   Nothing was rolled back, because
@@ -92,8 +95,9 @@ end note
 
 == the customer tries again (user story 24) ==
 
-cust -> cli : choose "Pay for this order"
-cli -> ps : pay(orderId, payerId)
+cust -> oc : My orders → pick the order → retry payment
+activate oc
+oc -> ps : pay(orderId, payerId)
 activate ps
 
 ps -> po : findOrderOfCustomer(orderId, payerId)
@@ -120,11 +124,11 @@ ps -> order : markPaid()
 activate order
 deactivate order
 
-ps --> cli : retry (SUCCESSFUL)
+ps --> oc : retry (SUCCESSFUL)
 deactivate ps
 
-cli -> cust : "Paid. Reference SIM-8f2c…"
-deactivate cli
+oc -> cust : "Payment confirmed. Reference SIM-8f2c…."
+deactivate oc
 
 note over repo
   Both attempts are kept. A payment records

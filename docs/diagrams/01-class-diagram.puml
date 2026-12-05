@@ -4,7 +4,7 @@
 ' legend rather than as boxes, so the structure stays readable; they are records and carry
 ' no relationships of their own beyond being the types of the attributes below.
 
-title Online Shop — Class Diagram
+title Online Shop — Class Diagram (1 of 2): the domain model
 
 skinparam shadowing false
 skinparam linetype ortho
@@ -27,6 +27,7 @@ package "model" <<Frame>> #F7FAFF {
     - passwordHash : PasswordHash
     - role : UserRole
     - createdAt : LocalDateTime
+    - addresses : List<Address>
     + isAdmin() : boolean
     + matchesPassword(raw : String) : boolean
     + addAddress(a : Address) : void
@@ -46,8 +47,10 @@ package "model" <<Frame>> #F7FAFF {
     - line : String
     - postalCode : PostalCode
     - title : String
-    - isDefault : boolean
+    - defaultAddress : boolean
+    + isDefault() : boolean
     + updateDetails(..) : void
+    + frozenCopy() : Address
   }
 
   class Category {
@@ -68,6 +71,7 @@ package "model" <<Frame>> #F7FAFF {
     - brand : String
     - createdAt : LocalDateTime
     - timesSold : int
+    - imageUrls : List<String>
     - active : boolean
     + isPurchasable() : boolean
     + hasEnoughStock(q : Quantity) : boolean
@@ -81,6 +85,7 @@ package "model" <<Frame>> #F7FAFF {
 
   class Cart {
     - ownerId : UserId
+    - lines : List<CartLine>
     + itemsSubtotal() : Money
     + quantityOf(p : ProductId) : int
     + addProduct(p : Product, q : Quantity) : void
@@ -101,8 +106,11 @@ package "model" <<Frame>> #F7FAFF {
   class Order {
     - id : OrderId
     - customerId : UserId
+    - lines : List<OrderLine>
     - shippingAddress : Address
+    - itemsSubtotal : Money
     - shippingFee : Money
+    - totalAmount : Money
     - placedAt : LocalDateTime
     - status : OrderStatus
     + itemsSubtotal() : Money
@@ -139,7 +147,7 @@ package "model" <<Frame>> #F7FAFF {
     + authorId : UserId
     + text : String
     + rating : Rating
-    + writtenAt : LocalDateTime
+    + createdAt : LocalDateTime
   }
 
   class StockChange <<record>> {
@@ -184,9 +192,9 @@ Cart "1" *-- "0..*" CartLine : holds >
 User "1" -- "0..1" Cart : owns >
 Order "1" *-- "1..*" OrderLine : fixes >
 Order "1" -- "1" OrderStatus : is in >
-Order "1" *-- "1" Address : ships to >
+Order "1" *-- "1" Address : ships to\n(a frozen copy) >
 User "1" <-- "0..*" Order : placed by >
-Order "1" <-- "1..*" Payment : paid by >
+Order "1" <-- "0..*" Payment : paid by >
 Payment "1" -- "1" PaymentStatus : is in >
 Product "1" <-- "0..*" Review : is about >
 User "1" <-- "0..*" Review : written by >

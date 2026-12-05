@@ -1,0 +1,211 @@
+@startuml 01b-class-diagram-architecture
+' Class diagram, part 2: the service and repository layers after the SOLID refactor.
+' Every class, interface, method name and arrow here exists in src/main/java.
+' Entities are drawn as plain names; their insides are in 01-class-diagram.
+
+title Online Shop — Class Diagram (2 of 2): services, ports and repositories after SOLID
+
+left to right direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam nodesep 18
+skinparam ranksep 60
+skinparam class {
+  BackgroundColor #FDFDFD
+  BorderColor #4A6FA5
+  ArrowColor #2C4A73
+}
+skinparam interface {
+  BackgroundColor #FFF6E0
+  BorderColor #C99A2E
+}
+
+package "repository" #F7FAFF {
+  interface "Repository<I, T>" as Repository {
+    + save(id : I, item : T) : void
+    + findById(id : I) : Optional<T>
+    + findAll() : List<T>
+    + contains(id : I) : boolean
+  }
+  interface UserRepository
+  interface ProductRepository
+  interface CategoryRepository
+  interface CartRepository
+  interface OrderRepository
+  interface PaymentRepository
+  interface ReviewRepository
+  interface StockChangeLog {
+    + append(c : StockChange) : void
+    + findAll() : List<StockChange>
+  }
+}
+
+package "repository.memory" #F7FAFF {
+  class "InMemoryRepository<I, T>" as InMemoryRepository {
+    - items : Map<I, T>
+  }
+  class "InMemory…Repository ×7" as InMemorySeven
+  class InMemoryStockChangeLog {
+    - changes : List<StockChange>
+  }
+}
+
+package "service" #FFFFFF {
+
+  interface ProductRatings {
+    + averageRating(p : ProductId) : double
+  }
+  interface CheckoutBasket {
+    + cartOf(owner : UserId) : Cart
+    + clearCart(owner : UserId) : void
+  }
+  interface PurchaseHistory {
+    + hasPurchased(c : UserId, p : ProductId) : boolean
+  }
+  interface PayableOrders {
+    + findOrderOfCustomer(o : OrderId, c : UserId) : Optional<Order>
+  }
+  interface PaymentGateway {
+    + authorize(o : OrderId, amount : Money) : GatewayResult
+  }
+
+  class UserService {
+    + signUp(..) : User
+    + registerAdmin(..) : User
+    + logIn(emailOrPhone, password) : User
+    + findById(id : UserId) : Optional<User>
+    + findByEmail(e : Email) : Optional<User>
+    + updateProfile(..) : User
+    + changePassword(id : UserId, h : PasswordHash) : void
+  }
+  class PasswordResetService {
+    - issuedTokens : Map<String, UserId>
+    + requestReset(e : Email) : String
+    + completeReset(token, newPassword) : void
+  }
+  class AddressService {
+    + addAddress(..) : Address
+    + updateAddress(..) : Address
+    + removeAddress(..) : void
+    + markDefault(..) : void
+    + listAddresses(owner : UserId) : List<Address>
+  }
+  class CartService {
+    + cartOf(owner : UserId) : Cart
+    + addToCart(..) : void
+    + changeQuantity(..) : void
+    + removeFromCart(..) : void
+    + clearCart(owner : UserId) : void
+  }
+  class CatalogService {
+    + listActiveProducts() : List<Product>
+    + search(p : SearchPhrase) : List<Product>
+    + filter(f : ProductFilterRequest) : List<Product>
+    + sort(ps : List<Product>, o : SortOption) : List<Product>
+    + ratingOf(p : Product) : double
+  }
+  class OrderService {
+    + startCheckout(c : UserId, a : AddressId) : Order
+    + findOrderOfCustomer(o : OrderId, c : UserId) : Optional<Order>
+    + ordersOf(c : UserId) : List<Order>
+    + allOrders(actor : User) : List<Order>
+    + hasPurchased(c : UserId, p : ProductId) : boolean
+  }
+  class PaymentService {
+    + pay(o : OrderId, payer : UserId) : Payment
+    + paymentsOf(o : OrderId) : List<Payment>
+  }
+  class ReviewService {
+    + addReview(..) : Review
+    + reviewsOf(p : ProductId) : List<Review>
+    + averageRating(p : ProductId) : double
+  }
+  class InventoryService {
+    + viewStock(actor : User) : List<Product>
+    + changeStock(..) : void
+    + changeLogOf(..) : List<StockChange>
+  }
+  class ProductAdminService {
+    + createProduct(..) : Product
+    + updateProduct(..) : Product
+    + deactivateProduct(..) : void
+    + activateProduct(..) : void
+    + createCategory(..) : Category
+  }
+  class AccessPolicy {
+    + requireAdmin(actor : User, action : String) : void
+    + isAdmin(actor : User) : boolean
+  }
+  class SimulatedPaymentGateway
+  class DailyLimitPaymentGateway {
+    - ceiling : Money
+  }
+}
+
+package "service.sorting" #FFFFFF {
+  interface ProductSortStrategy {
+    + comparator(r : ProductRatings) : Comparator<Product>
+  }
+  class SortStrategies {
+    - strategies : Map<SortOption, ProductSortStrategy>
+    + register(o, s) : SortStrategies
+    + strategyFor(o : SortOption) : ProductSortStrategy
+    + {static} standard() : SortStrategies
+  }
+  class "CheapestFirst\nMostExpensiveFirst\nNewestFirst\nMostPopularFirst\nHighestRatedFirst" as Strategies
+}
+
+' ---- generalisation and realisation ----
+UserRepository --|> Repository
+ProductRepository --|> Repository
+CategoryRepository --|> Repository
+CartRepository --|> Repository
+OrderRepository --|> Repository
+PaymentRepository --|> Repository
+ReviewRepository --|> Repository
+InMemoryRepository ..|> Repository
+InMemorySeven --|> InMemoryRepository
+InMemoryStockChangeLog ..|> StockChangeLog
+
+CartService ..|> CheckoutBasket
+ReviewService ..|> ProductRatings
+OrderService ..|> PurchaseHistory
+OrderService ..|> PayableOrders
+SimulatedPaymentGateway ..|> PaymentGateway
+DailyLimitPaymentGateway ..|> PaymentGateway
+Strategies ..|> ProductSortStrategy
+
+' ---- dependencies (constructor parameters) ----
+UserService --> UserRepository
+AddressService --> UserRepository
+PasswordResetService --> UserService
+CartService --> CartRepository
+CartService --> ProductRepository
+CatalogService --> ProductRepository
+CatalogService --> CategoryRepository
+CatalogService --> ProductRatings
+CatalogService --> SortStrategies
+OrderService --> OrderRepository
+OrderService --> CheckoutBasket
+OrderService --> AccessPolicy
+PaymentService --> PaymentRepository
+PaymentService --> PayableOrders
+PaymentService --> PaymentGateway
+ReviewService --> ReviewRepository
+ReviewService --> PurchaseHistory
+InventoryService --> ProductRepository
+InventoryService --> StockChangeLog
+InventoryService --> AccessPolicy
+ProductAdminService --> ProductRepository
+ProductAdminService --> CategoryRepository
+ProductAdminService --> AccessPolicy
+SortStrategies "1" o-- "5" ProductSortStrategy
+
+note bottom of PaymentService
+  No service holds another concrete service except
+  PasswordResetService → UserService. Every other
+  collaboration goes through one of the five ports
+  in this package (DIP + ISP).
+end note
+
+@enduml
